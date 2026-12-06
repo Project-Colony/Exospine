@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.4](https://github.com/Project-Colony/Exospine/compare/v0.2.3...v0.2.4) (2026-12-04)
+
+
+### Fixes
+
+* **deps:** bump jiff-core from 1.0.1 to 1.0.2 ([#45](https://github.com/Project-Colony/Exospine/issues/45)) ([f9de64f](https://github.com/Project-Colony/Exospine/commit/f9de64f79c2c636a51cea696306404bc42195a97))
+* **deps:** bump wry from 0.57.3 to 0.57.4 ([#44](https://github.com/Project-Colony/Exospine/issues/44)) ([35ce327](https://github.com/Project-Colony/Exospine/commit/35ce3273ff128e3ee567e8564234000418513e79))
+
 ## [0.2.3](https://github.com/Project-Colony/Exospine/compare/v0.2.2...v0.2.3) (2026-11-24)
 
 
