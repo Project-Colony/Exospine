@@ -92,7 +92,7 @@ fn main() {
 
     // Install rustls CryptoProvider for IMAP TLS connections
     // rustls 0.23.48 deprecates the ring provider because it has no
-    // post-quantum key exchange. It still gets fixes.
+    // post-quantum algorithms.
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
