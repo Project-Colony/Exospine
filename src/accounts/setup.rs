@@ -17,9 +17,7 @@ pub async fn test_imap_connection(
     username: &str,
     password: &str,
 ) -> Result<()> {
-    let tls_config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store())
-        .with_no_client_auth();
+    let tls_config = crate::mail::imap::tls_client_config(root_store())?;
 
     let connector = TlsConnector::from(Arc::new(tls_config));
 

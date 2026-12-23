@@ -15,9 +15,7 @@ pub type ImapSession = async_imap::Session<tokio_rustls::client::TlsStream<TcpSt
 
 /// Connect to an IMAP server with TLS and authenticate.
 pub async fn connect(account: &Account, password: &str) -> Result<ImapSession> {
-    let tls_config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store())
-        .with_no_client_auth();
+    let tls_config = tls_client_config(root_store())?;
 
     let connector = TlsConnector::from(Arc::new(tls_config));
 
@@ -85,9 +83,7 @@ pub async fn connect_oauth2(account: &Account, access_token: &str) -> Result<Ima
         account.imap_host,
         account.imap_port
     );
-    let tls_config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store())
-        .with_no_client_auth();
+    let tls_config = tls_client_config(root_store())?;
 
     let connector = TlsConnector::from(Arc::new(tls_config));
 
@@ -488,6 +484,16 @@ pub async fn move_message(session: &mut ImapSession, uid: &str, target: &str) ->
         .context("Failed to copy message")?;
     delete_message(session, uid).await?;
     Ok(())
+}
+
+/// TLS client settings for IMAP, on the crypto provider `main` installs.
+pub fn tls_client_config(roots: rustls::RootCertStore) -> Result<rustls::ClientConfig> {
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .context("No TLS crypto provider is installed")?;
+    Ok(rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()?
+        .with_root_certificates(roots)
+        .with_no_client_auth())
 }
 
 fn root_store() -> rustls::RootCertStore {
