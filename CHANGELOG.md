@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.5](https://github.com/Project-Colony/Exospine/compare/v0.2.4...v0.2.5) (2026-12-24)
+
+
+### Fixes
+
+* **deps:** update lettre to 0.11.26 and rustls to 0.23.49 ([#52](https://github.com/Project-Colony/Exospine/issues/52)) ([83e8a4f](https://github.com/Project-Colony/Exospine/commit/83e8a4f1337d012185d1f70364540ea6371bf0eb))
+
 ## [0.2.4](https://github.com/Project-Colony/Exospine/compare/v0.2.3...v0.2.4) (2026-12-04)
 
 
