@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use mail_parser::{Message, MessageParser, MessagePart};
+use mail_parser::{Message, MessageParser, MessagePart, PartRole};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 
@@ -19,13 +19,18 @@ pub struct AttachmentMeta {
 /// The parts offered as attachments, in document order.
 ///
 /// `Message::attachments()` follows RFC 8621 and leaves out photos, sound and
-/// video it counts as body content (what phones send as `inline`). The reading
-/// pane only draws the text, so they are listed here to stay downloadable.
+/// video it counts as body content (what phones send as `inline`), and the text
+/// parts it puts in no list. The reading pane shows neither, so they are listed
+/// here to stay downloadable.
 fn attachment_parts<'m>(message: &'m Message<'_>) -> impl Iterator<Item = MessagePart<'m>> {
     message
         .root()
         .parts()
-        .filter(|part| part.is_attachment() || !(part.is_text() || part.is_multipart()))
+        .filter(|part| match part.role() {
+            PartRole::Container => false,
+            PartRole::Dropped => true,
+            _ => part.is_attachment() || !part.is_text(),
+        })
 }
 
 /// Extract attachment metadata from a raw RFC 5322 email.
@@ -164,6 +169,22 @@ pub fn download_dir() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_text_in_no_list_is_listed() {
+        let raw = b"From: a@example.com\r\nMIME-Version: 1.0\r\n\
+            Content-Type: multipart/alternative; boundary=a\r\n\r\n\
+            --a\r\nContent-Type: text/plain\r\n\r\nplain\r\n\
+            --a\r\nContent-Type: multipart/mixed; boundary=r\r\n\r\n\
+            --r\r\nContent-Type: text/html\r\n\r\n<p>one</p>\r\n\
+            --r\r\nContent-Type: application/pdf; name=i.pdf\r\n\r\nPDF\r\n\
+            --r\r\nContent-Type: text/plain\r\n\r\nfooter\r\n--r--\r\n--a--\r\n";
+        let names: Vec<_> = extract_metadata(raw)
+            .into_iter()
+            .map(|m| m.filename)
+            .collect();
+        assert_eq!(names, ["i.pdf", "attachment_1"]);
+    }
 
     #[test]
     fn test_inline_photo_is_listed() {

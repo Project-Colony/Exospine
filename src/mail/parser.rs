@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
-use mail_parser::MessageParser;
+use mail_parser::{Message, MessageParser, MessagePart};
 use regex::Regex;
 
 use crate::app_state::MailEntry;
@@ -71,7 +71,7 @@ pub fn parse_email(raw: &[u8], account_id: &str, folder: &str) -> Result<MailEnt
         .map(|t| t.to_string())
         .unwrap_or_default();
 
-    let body_html = message.body_html(0).map(|h| h.to_string());
+    let body_html = html_version(&message);
 
     let effective_text = if raw_body_text.is_empty() {
         body_html
@@ -220,6 +220,31 @@ pub fn parse_email(raw: &[u8], account_id: &str, folder: &str) -> Result<MailEnt
     entry.spam_score = spam_filter::spam_score(&entry);
 
     Ok(entry)
+}
+
+/// The HTML version of a message.
+///
+/// RFC 8621 counts a named part (`text/html; name=msg.html`) as an attachment,
+/// even when it is one of the versions of a `multipart/alternative`. mail-parser
+/// then answers with the plain text dressed as HTML, so the real one comes first.
+fn html_version(message: &Message<'_>) -> Option<String> {
+    let is_html = |part: &MessagePart<'_>| part.is_content_type("text", "html");
+    let named = || {
+        message.root().parts().find(|part| {
+            is_html(part)
+                && part
+                    .parent()
+                    .is_some_and(|parent| parent.is_content_type("multipart", "alternative"))
+        })
+    };
+    let named = match message.html_body().next() {
+        Some(body) if is_html(&body) => None,
+        _ => named(),
+    };
+    match named.and_then(|part| part.text()) {
+        Some(html) => Some(html.to_string()),
+        None => message.body_html(0).map(|html| html.to_string()),
+    }
 }
 
 /// Generate a preview string from text in a single pass.
@@ -449,6 +474,18 @@ mod tests {
         raw.extend_from_slice(b"\x93\xfa\x96\x7b\x8c\xea");
         let entry = parse_email(&raw, "acc1", "INBOX").unwrap();
         assert_eq!(entry.body_text, "\u{65e5}\u{672c}\u{8a9e}");
+    }
+
+    #[test]
+    fn test_parse_email_named_html_version() {
+        let raw = b"From: a@b.c\r\nSubject: x\r\nMIME-Version: 1.0\r\n\
+            Content-Type: multipart/alternative; boundary=a\r\n\r\n\
+            --a\r\nContent-Type: text/plain; name=msg.txt\r\n\r\nplain version\r\n\
+            --a\r\nContent-Type: text/html; name=msg.html\r\n\r\n<p>html <b>version</b></p>\r\n\
+            --a--\r\n";
+        let entry = parse_email(raw, "acc1", "INBOX").unwrap();
+        assert!(entry.body_html.unwrap().contains("<b>version</b>"));
+        assert_eq!(entry.body_text, "plain version");
     }
 
     #[test]
