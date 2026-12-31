@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use mail_parser::{MessageParser, MimeHeaders};
+use mail_parser::{Message, MessageParser, MessagePart};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 
@@ -16,6 +16,18 @@ pub struct AttachmentMeta {
     pub part_index: usize,
 }
 
+/// The parts offered as attachments, in document order.
+///
+/// `Message::attachments()` follows RFC 8621 and leaves out photos, sound and
+/// video it counts as body content (what phones send as `inline`). The reading
+/// pane only draws the text, so they are listed here to stay downloadable.
+fn attachment_parts<'m>(message: &'m Message<'_>) -> impl Iterator<Item = MessagePart<'m>> {
+    message
+        .root()
+        .parts()
+        .filter(|part| part.is_attachment() || !(part.is_text() || part.is_multipart()))
+}
+
 /// Extract attachment metadata from a raw RFC 5322 email.
 pub fn extract_metadata(raw: &[u8]) -> Vec<AttachmentMeta> {
     let Some(message) = MessageParser::new().parse(raw) else {
@@ -24,7 +36,7 @@ pub fn extract_metadata(raw: &[u8]) -> Vec<AttachmentMeta> {
 
     let mut metas = Vec::new();
 
-    for (part_index, attachment) in message.attachments().enumerate() {
+    for (part_index, attachment) in attachment_parts(&message).enumerate() {
         let filename = attachment
             .attachment_name()
             .map(|s| s.to_string())
@@ -32,13 +44,13 @@ pub fn extract_metadata(raw: &[u8]) -> Vec<AttachmentMeta> {
 
         let content_type = attachment
             .content_type()
-            .map(|ct| match ct.c_subtype.as_deref() {
-                Some(sub) => format!("{}/{}", ct.c_type, sub),
-                None => ct.c_type.to_string(),
+            .map(|ct| match ct.subtype() {
+                Some(sub) => format!("{}/{}", ct.ctype(), sub),
+                None => ct.ctype().to_string(),
             })
             .unwrap_or_else(|| "application/octet-stream".to_string());
 
-        let size = attachment.contents().len();
+        let size = attachment.decoded_len();
 
         metas.push(AttachmentMeta {
             filename,
@@ -101,8 +113,7 @@ pub async fn save_attachment(raw: &[u8], part_index: usize, dest: &Path) -> Resu
         .parse(raw)
         .context("Failed to parse email for attachment extraction")?;
 
-    let attachment = message
-        .attachments()
+    let attachment = attachment_parts(&message)
         .nth(part_index)
         .with_context(|| format!("No attachment at part index {}", part_index))?;
 
@@ -123,7 +134,7 @@ pub async fn save_attachment(raw: &[u8], part_index: usize, dest: &Path) -> Resu
             .context("Failed to create attachment directory")?;
     }
 
-    let contents = attachment.contents();
+    let contents = attachment.decoded();
     let mut file = tokio::fs::File::create(&file_path)
         .await
         .with_context(|| format!("Failed to create file: {}", file_path.display()))?;
@@ -150,3 +161,21 @@ pub fn download_dir() -> PathBuf {
         .join("Exospine")
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_inline_photo_is_listed() {
+        let raw = b"From: a@example.com\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nLook\r\n--b\r\nContent-Type: image/png; name=photo.png\r\nContent-Disposition: inline; filename=photo.png\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n--b\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=doc.pdf\r\n\r\n%PDF\r\n--b--\r\n";
+        let metas = extract_metadata(raw);
+        let listed: Vec<_> = metas
+            .iter()
+            .map(|m| (m.filename.as_str(), m.content_type.as_str(), m.size))
+            .collect();
+        assert_eq!(
+            listed,
+            [("photo.png", "image/png", 8), ("doc.pdf", "application/pdf", 4)]
+        );
+    }
+}
