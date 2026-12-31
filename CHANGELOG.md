@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6](https://github.com/Project-Colony/Exospine/compare/v0.2.5...v0.2.6) (2026-12-31)
+
+
+### Fixes
+
+* **deps:** bump mail-parser to 1.0.6, html2text to 0.17.5 and zbus to 6.11.1 ([#58](https://github.com/Project-Colony/Exospine/issues/58)) ([d94ebfa](https://github.com/Project-Colony/Exospine/commit/d94ebfa2e1006de8a0e26a5506e1f5fc181fa344))
+
 ## [0.2.5](https://github.com/Project-Colony/Exospine/compare/v0.2.4...v0.2.5) (2026-12-24)
 
 
