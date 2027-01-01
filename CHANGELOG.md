@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.7](https://github.com/Project-Colony/Exospine/compare/v0.2.6...v0.2.7) (2027-01-01)
+
+
+### Fixes
+
+* **deps:** bump smallvec from 1.16.6 to 1.16.8 ([#62](https://github.com/Project-Colony/Exospine/issues/62)) ([13ff76b](https://github.com/Project-Colony/Exospine/commit/13ff76b1bf5787481a67a7bed4834c1014359b64))
+* **deps:** bump the cargo-minor group with 14 updates ([#61](https://github.com/Project-Colony/Exospine/issues/61)) ([e35b28f](https://github.com/Project-Colony/Exospine/commit/e35b28f1478bbd553490dc30d4d65c66f534513e))
+
 ## [0.2.6](https://github.com/Project-Colony/Exospine/compare/v0.2.5...v0.2.6) (2026-12-31)
 
 
